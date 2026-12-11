@@ -240,7 +240,7 @@ class Switcher {
         corners := 2   ; rounded corners on Windows 11
         try DllCall("dwmapi\DwmSetWindowAttribute", "ptr", g.Hwnd, "uint", 33, "int*", &corners, "uint", 4)
         this.gui := g
-        g.Show(Format("w{} h{} NoActivate", size.w, size.h))
+        g.Show(this.ShowOptions(size))
         this.thumbs := this.RegisterThumbnails(g)
         this.Refresh()
 
@@ -248,6 +248,19 @@ class Switcher {
             DllCall("dwmapi\DwmUnregisterThumbnail", "ptr", t)
         if oldGui
             try oldGui.Destroy()
+    }
+
+    ; Position of the switcher. In Alt+Tab mode the vertical centre is computed from the
+    ; apps row only, so the icons stay put when the windows row appears below them.
+    static ShowOptions(size) {
+        opts := Format("w{} h{} NoActivate", size.w, size.h)
+        if !size.HasOwnProp("appsH")
+            return opts
+        f := A_ScreenDPI / 96          ; Show's x/y are in real pixels, w/h are DPI-scaled
+        MonitorGetWorkArea(MonitorGetPrimary(), &left, &top, &right, &bottom)
+        x := left + ((right - left) - Round(size.w * f)) // 2
+        y := top + ((bottom - top) - Round(size.appsH * f)) // 2
+        return Format("x{} y{} ", x, y) opts
     }
 
     static BuildApps(g) {
@@ -288,6 +301,7 @@ class Switcher {
             this.frame.Push(g.Add("Text", "x0 y0 w1 h1 Background" COLOR_SEL))
         this.label := g.Add("Text", Format("x0 y{} w{} h26 Center 0x80", m + cell + 2, W))
         H := 2 * m + cell + 30
+        appsH := H
 
         if (nw >= 2) {
             g.Add("Text", Format("x{} y{} w{} h1 Background3A3A3A", m, H, W - 2 * m))   ; separator
@@ -313,7 +327,7 @@ class Switcher {
                 this.frameW.Push(g.Add("Text", "x0 y0 w1 h1 Hidden Background" COLOR_SEL))
             H := y0 + cardH + 6 + 20 + m
         }
-        return {w: W, h: H}
+        return {w: W, h: H, appsH: appsH}
     }
 
     static BuildWindows(g) {
